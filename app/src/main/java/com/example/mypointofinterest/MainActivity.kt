@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,15 +17,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +46,7 @@ import com.mapbox.maps.MapboxExperimental
 import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.annotation.Marker
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,15 +60,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(MapboxExperimental::class)
+@OptIn(MapboxExperimental::class, ExperimentalMaterial3Api::class)
 @Composable
 fun DisplayMap() {
 
     // My point of interest: NSCC IT Campus!
     val myPoint = Point.fromLngLat(-63.613067,44.670000)
 
-    // A boolean to store the state for the info card (show or hide)
-    var displayCard by remember { mutableStateOf(false) }
+    // A boolean to store the state for the bottom info sheet
+    var showBottomSheet by remember { mutableStateOf(false) }
 
     // Display a Box() so we can layer the info card on top of map.
     Box()
@@ -88,69 +98,58 @@ fun DisplayMap() {
             Marker(
                 point = myPoint,
                 onClick = {
-                    displayCard = true
+                    showBottomSheet = true
                 }
             )
         }
 
-        if(displayCard) {
-            InfoCard(
-                onClose = { displayCard = false },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.5f) // half the screen height
-            )
-        }
-    }
-}
+        // Material3 Bottom Sheet
+        // https://developer.android.com/develop/ui/compose/components/bottom-sheets
+        val sheetState = rememberModalBottomSheetState()
+        val scope = rememberCoroutineScope()
 
-@Composable
-fun InfoCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.LightGray,
-            contentColor = Color.Black
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-        // Display a Box() so we can place the "X" close button on top of content
-        Box(Modifier.fillMaxSize()) {
+        if(showBottomSheet) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showBottomSheet = false
 
-            // Scrollable column
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 56.dp) // outside the scroll: stays fixed
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp) // inside: scrolls with content
+                },
+                sheetState = sheetState
             ) {
-                Image(
-                    painter = painterResource(R.drawable.nsccleeds),
-                    contentDescription = "NSCC IT Campus"
-                )
+                //
+                // Sheet content
+                //
 
-                // A loop to display some info about NSCC
-                repeat(30) {
-                    Text(
-                        text = "Line ${it + 1}: NSCC is awesome!",
-                        modifier = Modifier.padding(vertical = 4.dp)
+                // Close button
+                Button(onClick = {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                        if (!sheetState.isVisible) {
+                            showBottomSheet = false
+                        }
+                    }
+                }) {
+                    Text("Hide bottom sheet")
+                }
+
+                // Scrollable column for main content
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.nsccleeds),
+                        contentDescription = "NSCC IT Campus"
                     )
-                }
-            }
 
-            // Close button pinned to the top-right (doesn't scroll away)
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close"
-                )
+                    repeat(30) { index ->
+                        Text(
+                            text = "Item ${index}: NSCC is awesome!",
+                            style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
             }
         }
     }
